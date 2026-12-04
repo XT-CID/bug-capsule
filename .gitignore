@@ -8,3 +8,4 @@ build/
 .env.local
 *.log
 *.zip
+release/

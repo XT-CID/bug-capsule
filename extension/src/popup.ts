@@ -1,4 +1,7 @@
+import {loadLanguage,setLanguage,addLanguageToggle,translateTextNodes,observeTranslations,type Language} from './i18n';
 import './style.css';
+let currentLanguage:Language='en';
+void loadLanguage().then(lang=>{currentLanguage=lang;translateTextNodes(document.body,lang);observeTranslations(document.body);const host=document.querySelector<HTMLElement>('.brand')||document.querySelector<HTMLElement>('header nav')!;addLanguageToggle(host,async next=>{currentLanguage=next;await setLanguage(next);translateTextNodes(document.body,next);},lang);chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.language){currentLanguage=changes.language.newValue==='zh-CN'?'zh-CN':'en';translateTextNodes(document.body,currentLanguage);}});});
 import {sanitizeUrl, type Capsule} from './core';
 const title=document.querySelector('#page-title')!, urlEl=document.querySelector('#page-url')!, status=document.querySelector('#status')!;let tab:chrome.tabs.Tab|undefined;
 chrome.tabs.query({active:true,currentWindow:true},tabs=>{tab=tabs[0];title.textContent=tab?.title||'Current tab';urlEl.textContent=sanitizeUrl(tab?.url||'');});

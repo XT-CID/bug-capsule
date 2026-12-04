@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Bug Capsule \u2014 Private Bug Reports",
+  "name": "Bug Capsule — Private Bug Reports",
   "version": "0.1.0",
   "description": "Capture, redact, and export reproducible bug reports locally.",
   "action": {
@@ -21,9 +21,6 @@
     "activeTab",
     "scripting",
     "storage"
-  ],
-  "optional_host_permissions": [
-    "https://api.bugcapsule.example/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
