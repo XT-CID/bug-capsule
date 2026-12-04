@@ -1,0 +1,12 @@
+name = "bug-capsule-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-04"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bug-capsule"
+database_id = "REPLACE_AFTER_WRANGLER_D1_CREATE"
+
+[vars]
+MAX_SEATS = "3"
