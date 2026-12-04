@@ -19,3 +19,93 @@ describe('custom project templates',()=>{
  it('applies prefix, severity, output format and scaffold without overwriting hand-written steps',()=>{const existing={...cap,report:{...cap.report,steps:'My careful steps'}};const applied=applyTemplate(existing,t);expect(applied.report.title).toBe('[Checkout] Oops');expect(applied.report.severity).toBe('High');expect(applied.report.steps).toBe('My careful steps');expect(applied.projectTemplate?.format).toBe('linear');expect(applyTemplate({...existing,report:{...existing.report,steps:''}},t).report.steps).toBe(t.stepsScaffold);});
  it('renders template prefix and custom block in GitHub, Jira, Linear, and JSON',()=>{const c=applyTemplate(cap,t);expect(markdown(c)).toContain('## [Checkout] Oops');expect(markdown(c)).toContain('### Store');expect(jira(c)).toContain('[Checkout] Oops');expect(jira(c)).toContain('### Store');expect(linear(c)).toContain('[Checkout] Oops');expect(linear(c)).toContain('Staging');const parsed=JSON.parse(capsuleJson(c));expect(parsed.report.title).toBe('[Checkout] Oops');expect(parsed.projectTemplate.customSections).toContain('Staging');});
 });
+
+import {pointerToImagePoint,selectionRect,isUsableSelection,SelectionDraft} from '../src/selection';
+
+describe('drag selection preview geometry',()=>{
+ const bounds={left:100,top:50,width:400,height:200};
+ it('normalizes all four drag directions',()=>{
+  const start={x:30,y:40};
+  expect(selectionRect(start,{x:130,y:140},'pixelate')).toEqual({x:30,y:40,w:100,h:100,tool:'pixelate'});
+  expect(selectionRect({x:130,y:40},{x:30,y:140},'blackout')).toEqual({x:30,y:40,w:100,h:100,tool:'blackout'});
+  expect(selectionRect({x:30,y:140},{x:130,y:40},'highlight')).toEqual({x:30,y:40,w:100,h:100,tool:'highlight'});
+  expect(selectionRect({x:130,y:140},start,'blackout')).toEqual({x:30,y:40,w:100,h:100,tool:'blackout'});
+ });
+ it('maps CSS-scaled pointer positions to intrinsic image pixels and clamps edges',()=>{
+  expect(pointerToImagePoint(300,150,bounds,800,400)).toEqual({x:400,y:200});
+  expect(pointerToImagePoint(50,300,bounds,800,400)).toEqual({x:0,y:400});
+  expect(pointerToImagePoint(600,0,bounds,800,400)).toEqual({x:800,y:0});
+ });
+ it('cancels a draft without committing it and ignores mismatched pointers',()=>{
+  const draft=new SelectionDraft();draft.begin({x:5,y:5},7,'highlight');expect(draft.update(8,{x:50,y:50})).toBe(false);expect(draft.preview).toEqual({x:5,y:5,w:0,h:0,tool:'highlight'});draft.update(7,{x:30,y:30});draft.cancel();expect(draft.active).toBe(false);expect(draft.preview).toBeUndefined();expect(draft.commit(7,{x:40,y:40})).toBeUndefined();
+ });
+ it('commits on pointerup even if pointer capture was lost first',()=>{
+  const draft=new SelectionDraft();draft.begin({x:10,y:10},3,'blackout');draft.update(3,{x:60,y:40});
+  // lostpointercapture is intentionally not a draft cancellation: the physical up may follow on window.
+  expect(draft.commit(3,{x:110,y:90})).toEqual({x:10,y:10,w:100,h:80,tool:'blackout'});
+ });
+ it('supports rapid tool changes between independent drags',()=>{
+  const draft=new SelectionDraft();draft.begin({x:0,y:0},1,'pixelate');expect(draft.commit(1,{x:20,y:20})?.tool).toBe('pixelate');
+  draft.begin({x:30,y:30},2,'blackout');expect(draft.commit(2,{x:50,y:50})?.tool).toBe('blackout');
+  draft.begin({x:60,y:60},3,'highlight');expect(draft.commit(3,{x:80,y:80})?.tool).toBe('highlight');
+ });
+ it('rejects tiny accidental selections',()=>{
+  expect(isUsableSelection(selectionRect({x:2,y:2},{x:5,y:10},'pixelate'))).toBe(false);
+  expect(isUsableSelection(selectionRect({x:2,y:2},{x:6,y:6},'pixelate'))).toBe(true);
+ });
+ it('keeps a temporary preview out of committed annotations and PNG painting',()=>{
+  const history=new EditHistory(),preview=selectionRect({x:1,y:1},{x:20,y:20},'blackout');
+  // Preview geometry is a transient value; only the explicit push below commits it.
+  expect(history.current).toEqual([]);
+  const fillRect=vi.fn();let color='';
+  const ctx={canvas:{width:40,height:40},clearRect:vi.fn(),drawImage:vi.fn(),fillRect,set fillStyle(v:string){color=v},get fillStyle(){return color},set strokeStyle(v:string){},set lineWidth(v:number){},set imageSmoothingEnabled(v:boolean){}} as unknown as CanvasRenderingContext2D;
+  paintRedactions(ctx,{} as CanvasImageSource,history.current);
+  expect(fillRect).not.toHaveBeenCalled();
+  expect(history.current).toEqual([]);
+  history.push([...history.current,preview]);
+  expect(history.current).toEqual([preview]);
+ });
+});
+
+describe('redaction rendering regression coverage',()=>{
+ it('paints highlight with a translucent interior and Retina-adaptive high-contrast edges',()=>{
+  const fills:Array<{style:string;rect:number[]}>=[],strokes:Array<{style:string;width:number;rect:number[]}>=[];
+  let fill='',stroke='',lineWidth=0,smoothing=true;
+  const ctx={canvas:{width:3000,height:2000},clearRect:vi.fn(),drawImage:vi.fn(),
+   fillRect:(...rect:number[])=>fills.push({style:fill,rect}),strokeRect:(...rect:number[])=>strokes.push({style:stroke,width:lineWidth,rect}),
+   set fillStyle(v:string){fill=v},get fillStyle(){return fill},set strokeStyle(v:string){stroke=v},get strokeStyle(){return stroke},
+   set lineWidth(v:number){lineWidth=v},get lineWidth(){return lineWidth},set imageSmoothingEnabled(v:boolean){smoothing=v},get imageSmoothingEnabled(){return smoothing}} as unknown as CanvasRenderingContext2D;
+  const drawImage=ctx.drawImage as unknown as ReturnType<typeof vi.fn>;
+  const makeCanvas=vi.spyOn(document,'createElement').mockImplementation(((tag:string)=>{
+   if(tag==='canvas')return {width:0,height:0,getContext:()=>({set imageSmoothingEnabled(v:boolean){smoothing=v},drawImage})} as unknown as HTMLCanvasElement;
+   return document.createElementNS('http://www.w3.org/1999/xhtml',tag) as HTMLElement;
+  }) as typeof document.createElement);
+  const highlight={x:250,y:1000,w:600,h:150,tool:'highlight' as const};
+  paintRedactions(ctx,{} as CanvasImageSource,[
+   {x:250,y:200,w:600,h:150,tool:'blackout'},
+   {x:250,y:600,w:600,h:150,tool:'pixelate'},highlight,
+  ]);
+  expect(fills).toContainEqual({style:'rgba(250, 204, 21, 0.24)',rect:[250,1000,600,150]});
+  expect(strokes).toEqual([
+   {style:'rgba(17, 24, 39, 0.92)',width:12,rect:[250,1000,600,150]},
+   {style:'#f59e0b',width:8,rect:[250,1000,600,150]},
+  ]);
+  expect(drawImage).toHaveBeenCalled();expect(smoothing).toBe(true);
+  makeCanvas.mockRestore();
+ });
+ it('keeps highlight in undo/redo history and paints the PNG source from the active state',()=>{
+  const history=new EditHistory(),highlight={x:10,y:10,w:30,h:20,tool:'highlight' as const};
+  history.push([highlight]);expect(history.current).toEqual([highlight]);
+  expect(history.undo()).toEqual([]);expect(history.redo()).toEqual([highlight]);
+  const fillRect=vi.fn();let fill='';
+  const ctx={canvas:{width:80,height:60},clearRect:vi.fn(),drawImage:vi.fn(),fillRect,strokeRect:vi.fn(),
+   set fillStyle(v:string){fill=v},get fillStyle(){return fill},set strokeStyle(v:string){},set lineWidth(v:number){},set imageSmoothingEnabled(v:boolean){}} as unknown as CanvasRenderingContext2D;
+  paintRedactions(ctx,{} as CanvasImageSource,history.current);
+  expect(fillRect).toHaveBeenCalledWith(10,10,30,20);expect(fill).toBe('rgba(250, 204, 21, 0.24)');
+ });
+ it('maps Retina-sized source pixels through a smaller scrolled/offset CSS canvas without DPR multiplication',()=>{
+  const cssBounds={left:37,top:119,width:900,height:562.5};
+  expect(pointerToImagePoint(487,400.25,cssBounds,2560,1600)).toEqual({x:1280,y:800});
+  expect(pointerToImagePoint(937,681.5,cssBounds,2560,1600)).toEqual({x:2560,y:1600});
+ });
+});
