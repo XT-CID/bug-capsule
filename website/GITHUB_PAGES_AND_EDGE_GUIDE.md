@@ -21,4 +21,4 @@
 | 隐私政策 URL | GitHub Pages `https://xt-cid.github.io/bug-capsule/privacy.html` |
 | 扩展包 | 上传仓库根目录 `release/bug-capsule-edge-v0.1.0.zip`（ZIP 内 manifest.json 位于根目录） |
 
-完成商店素材、权限用途和隐私披露后提交审核。商店审核通过后，将商店页面 URL 填入 `website/config.js` 的 `EDGE_URL`。离线分发可在 GitHub Releases 附上同一 ZIP；`GITHUB_RELEASES_URL` 已配置为 `https://github.com/XT-CID/bug-capsule/releases/latest`。此项目不保证审核结果或商店可用性。
+Bug Capsule 已正式上架 Microsoft Edge Add-ons：`https://microsoftedge.microsoft.com/addons/detail/fldolpllhgbngeckanhdelfbjapabojp`。`website/config.js` 的 `EDGE_URL` 已配置为该地址，官网所有 Edge 安装入口会直接跳转到商店。离线分发可在 GitHub Releases 附上同一 ZIP；`GITHUB_RELEASES_URL` 已配置为 `https://github.com/XT-CID/bug-capsule/releases/latest`，作为 Chrome / 离线安装备选入口。
