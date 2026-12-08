@@ -9,3 +9,11 @@ build/
 *.log
 *.zip
 release/
+
+# License secrets, private keys, generated license batches, and release archives
+*.pem
+*.key
+*private*
+*codes*.txt
+.bug-capsule-secrets/
+/extension/dist-zip/

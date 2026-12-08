@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bug Capsule — Private Bug Reports",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Capture, redact, and export reproducible bug reports locally.",
   "action": {
     "default_popup": "popup.html",
